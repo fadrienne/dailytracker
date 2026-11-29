@@ -9,7 +9,7 @@ A daily tracker for the projects and activities you work on at your computer. Bl
 A running timer survives closing the app. Time that crosses midnight is split into one entry per day. Timers under 15 seconds are discarded.
 
 ## Try it in a browser
-Open `index.html`. Data is saved in that browser only.
+Open `Tidepool.html` (one file, works offline). Data is saved in that browser only. After editing the source, run `npm run bundle` to rebuild it.
 
 ## Run as a desktop app
 ```

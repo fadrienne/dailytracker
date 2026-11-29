@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
+    "bundle": "node build-single.js",
     "dist": "electron-builder"
   },
   "devDependencies": {

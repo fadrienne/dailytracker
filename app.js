@@ -536,5 +536,6 @@
     if (saved && Array.isArray(saved.projects) && Array.isArray(saved.entries)) { state = Object.assign(blank(), saved); delete state.notes; delete state.theme; migrate(); }
     render();
   });
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   document.getElementById('patterns-host').innerHTML = D.patternDefs();
 })();

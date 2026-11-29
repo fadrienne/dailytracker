@@ -11,6 +11,9 @@ Timers keep their time if you close the app, and a running one keeps running. Lo
 ## Try it in a browser
 Open `Tidepool.html` (one file, works offline). Data is saved in that browser only. After editing the source, run `npm run bundle` to rebuild it.
 
+## Use it on a tablet or phone (GitHub Pages)
+The repo root is a web app that can be hosted as is. In the repo go to Settings, Pages, set Source to "Deploy from a branch", pick `main` and `/ (root)`, and save. After a minute it is live at `https://<your-username>.github.io/dailytracker/`. Open that address in Chrome or Samsung Internet, then use the menu and choose "Add to Home screen" (or "Install app"). It then opens like an app and works offline. Data is stored on that device only, so use Export backup now and then. When you change the code, bump `VERSION` in `sw.js` so installed copies update.
+
 ## Run as a desktop app
 ```
 cd daily-tracker

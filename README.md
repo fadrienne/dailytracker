@@ -1,6 +1,6 @@
 # Tidepool
 
-A daily tracker for the projects and activities you work on at your computer. Black ink on white, drawn in the style of a line illustration. Dark mode flips the inks.
+A daily tracker for the projects and activities you work on at your computer. Black ink on white, drawn in the style of a line illustration.
 
 - **Today:** start a timer against a project, or add time you already spent. Plan the day with a short list (done items fill in a heart).
 - **Week:** hours per day as stacked bars, time per project against an optional weekly goal, and the activities you spent most time on.

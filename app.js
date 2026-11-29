@@ -13,7 +13,7 @@
     },
   };
 
-  const blank = () => ({ version: 1, theme: 'auto', projects: [], entries: [], running: null, todos: [] });
+  const blank = () => ({ version: 1, projects: [], entries: [], running: null, todos: [] });
   let state = blank();
   const todayKey = () => L.dateKey(Date.now());
   const ui = {
@@ -55,12 +55,6 @@
     t.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
-  }
-
-  function applyTheme() {
-    const root = document.documentElement;
-    if (state.theme === 'light' || state.theme === 'dark') root.setAttribute('data-theme', state.theme);
-    else root.removeAttribute('data-theme');
   }
 
   function recentActivities() {
@@ -266,11 +260,9 @@
 
   function render() {
     const tabs = [['today', 'Today'], ['week', 'Week'], ['projects', 'Projects']];
-    const themeLabel = { auto: 'Auto', light: 'Light', dark: 'Dark' }[state.theme] || 'Auto';
     $('#app').innerHTML = '<div class="shell">' +
       '<header class="top"><div class="brand">' + D.icon('fish', 40) + 'Tidepool</div>' +
       '<nav class="tabs" aria-label="Sections">' + tabs.map(([v, t]) => '<button class="tab" data-act="tab" data-view="' + v + '"' + (ui.view === v ? ' aria-current="page"' : '') + '>' + t + '</button>').join('') + '</nav>' +
-      '<div class="top-actions"><button class="btn small" data-act="theme" aria-label="Colour mode: ' + themeLabel + '. Change">' + themeLabel + '</button></div>' +
       D.scatter() + '</header>' +
       (ui.view === 'week' ? viewWeek() : ui.view === 'projects' ? viewProjects() : viewToday()) +
       '</div><div class="weed left">' + D.weed() + '</div><div class="weed right">' + D.weed() + '</div>';
@@ -398,7 +390,7 @@
       state = Object.assign(blank(), data);
       state.todos = Array.isArray(state.todos) ? state.todos : [];
       delete state.notes;
-      applyTheme(); save(); render(); toast('Backup restored');
+      delete state.theme; save(); render(); toast('Backup restored');
     } catch (e) {
       toast('That file is not a Tidepool backup');
     }
@@ -439,7 +431,6 @@
     },
     'restore-project': (t) => { project(t.dataset.id).archived = false; save(); render(); },
     'delete-project': (t) => { state.projects = state.projects.filter((p) => p.id !== t.dataset.id); save(); render(); },
-    theme: () => { state.theme = { auto: 'light', light: 'dark', dark: 'auto' }[state.theme] || 'auto'; applyTheme(); save(); render(); },
     export: exportData,
     import: () => $('#import-file').click(),
     close: closeDialog,
@@ -478,8 +469,7 @@
 
   /* ---------- start ---------- */
   store.load().then((saved) => {
-    if (saved && Array.isArray(saved.projects) && Array.isArray(saved.entries)) { state = Object.assign(blank(), saved); delete state.notes; }
-    applyTheme();
+    if (saved && Array.isArray(saved.projects) && Array.isArray(saved.entries)) { state = Object.assign(blank(), saved); delete state.notes; delete state.theme; }
     render();
   });
   document.getElementById('patterns-host').innerHTML = D.patternDefs();

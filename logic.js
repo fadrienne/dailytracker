@@ -119,6 +119,12 @@
     return n;
   }
 
+  /* Time on a project timer: banked time plus the current run, if it is running. */
+  function timerMs(t, now) {
+    if (!t) return 0;
+    return (t.accMs || 0) + (t.startedAt ? Math.max(0, now - t.startedAt) : 0);
+  }
+
   function uid() {
     return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   }
@@ -126,7 +132,7 @@
   const api = {
     dateKey, parseKey, startOfDay, addDays, weekStart, splitAtMidnight, entriesForDay,
     duration, totalMs, totalsByProject, weekDays, weekTotals, formatDuration, formatClock,
-    formatTime, timeOnDay, streak, uid,
+    formatTime, timeOnDay, streak, timerMs, uid,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

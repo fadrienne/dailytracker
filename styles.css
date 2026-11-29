@@ -111,18 +111,23 @@ label.field { display: grid; gap: 4px; font-weight: 600; font-size: 15px; }
 .day-sub { color: var(--mute); display: flex; gap: 16px; flex-wrap: wrap; align-items: center; width: 100%; }
 .day-sub .doodle { vertical-align: -6px; margin-right: 4px; }
 
-/* ---------- timer card ---------- */
-.timer { overflow: hidden; }
-.timer .row { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 12px; align-items: end; }
-.timer.running { background: var(--ink); color: var(--paper); }
-.timer.running .muted { color: var(--paper); opacity: .8; }
-.timer .scope { position: absolute; right: 16px; top: 10px; width: 66px; height: 78px; opacity: .95; }
-.timer.running .btn { border-color: var(--paper); background: var(--ink); color: var(--paper); }
-.timer.running .btn:hover { background: #222; }
-.timer.running .btn.solid { background: var(--paper); color: var(--ink); }
-.clock { font: 400 clamp(56px, 9vw, 84px)/1 var(--hand); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
-.timer .what { display: flex; align-items: center; gap: 10px; margin: 6px 0 16px; font-size: 19px; font-weight: 600; max-width: calc(100% - 90px); }
-.timer .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+/* ---------- timers ---------- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.tile {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px;
+  border: var(--line) solid var(--ink); border-radius: var(--blob-s); padding: 14px 16px 16px; background: var(--paper);
+}
+.tile-head { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.tile-head b { overflow-wrap: anywhere; }
+.clock { font: 400 clamp(46px, 6vw, 60px)/1 var(--hand); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.tile .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; align-items: center; }
+.tile .inline-input { font-size: 16px; padding: 7px 10px; }
+.tile.running { background: var(--ink); color: var(--paper); }
+.tile.running .btn { border-color: var(--paper); background: var(--ink); color: var(--paper); }
+.tile.running .btn:hover { background: #222; }
+.tile.running .btn.solid { background: var(--paper); color: var(--ink); }
+.tile.running .btn.solid:hover { background: #ddd; }
+.tile.running .inline-input { border-color: var(--paper); }
 .bubbles { position: absolute; inset: 0; pointer-events: none; }
 .bubbles i {
   position: absolute; bottom: -20px; width: 12px; height: 12px;
@@ -242,10 +247,7 @@ legend { font-weight: 600; font-size: 15px; padding: 0; margin-bottom: 6px; }
 }
 @media (max-width: 640px) {
   .shell { padding: 14px 16px 80px; }
-  .timer .row { grid-template-columns: 1fr; }
-  .timer .scope { display: none; }
-  .timer .what { max-width: 100%; }
-  .entry { grid-template-columns: 1fr auto; }
+    .entry { grid-template-columns: 1fr auto; }
   .entry .time { grid-column: 1 / -1; min-width: 0; }
   .two, .three { grid-template-columns: 1fr; }
   .weed { display: none; }
@@ -275,4 +277,10 @@ legend { font-weight: 600; font-size: 15px; padding: 0; margin-bottom: 6px; }
 .grid > .card { height: 100%; }
 .grid > .card.wide { grid-column: 1 / -1; }
 .legend.cols { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 28px; }
-.timer { min-height: 100%; }
+
+.bars.cols { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 28px; }
+.days { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.day-block .card-head { margin-bottom: 8px; }
+.day-block h3 { font: 400 24px/1.1 var(--hand); }
+.day-block .dur { font: 400 24px/1 var(--hand); }
+.bubbles i { border-color: var(--paper); }

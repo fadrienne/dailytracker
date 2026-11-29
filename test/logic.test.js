@@ -76,3 +76,10 @@ test('streak counts back from today, or from yesterday if today is empty', () =>
   assert.equal(L.streak(entries, '2026-11-30'), 3);
   assert.equal(L.streak(entries, '2026-12-02'), 0);
 });
+
+test('timerMs adds banked time to the current run', () => {
+  assert.equal(L.timerMs(undefined, 5000), 0);
+  assert.equal(L.timerMs({ accMs: 60000, startedAt: null }, 5000), 60000);
+  assert.equal(L.timerMs({ accMs: 60000, startedAt: 1000 }, 6000), 65000);
+  assert.equal(L.timerMs({ accMs: 0, startedAt: 9000 }, 6000), 0);
+});

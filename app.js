@@ -13,14 +13,13 @@
     },
   };
 
-  const blank = () => ({ version: 1, projects: [], entries: [], running: null, todos: [] });
+  const blank = () => ({ version: 1, projects: [], entries: [], timers: {}, todos: [] });
   let state = blank();
   const todayKey = () => L.dateKey(Date.now());
   const ui = {
     view: 'today',
     day: todayKey(),
     week: L.weekStart(todayKey()),
-    draft: { projectId: '', activity: '' },
     todoDraft: '',
   };
 
@@ -81,32 +80,42 @@
       '<rect class="bar-fill" x="1" y="1" width="' + (pct * 0.99).toFixed(1) + '%" height="16" rx="8" fill="url(#pat-' + (p.pattern % D.PATTERN_COUNT) + ')"/></svg></div>';
   }
 
-  function timerCard() {
-    const r = state.running;
-    if (r) {
-      const p = proj(r.projectId);
-      return '<section class="card timer running" aria-label="Timer">' +
-        '<div class="bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>' + D.microscope() +
-        '<div class="clock" data-clock>' + L.formatClock(Date.now() - r.start) + '</div>' +
-        '<div class="what">' + D.icon(p.icon, 26) + '<span>' + esc(p.name) + (r.activity ? ' <span class="muted">· ' + esc(r.activity) + '</span>' : '') + '</span></div>' +
-        '<div class="actions"><button class="btn solid" data-act="stop">Stop and save</button><button class="btn" data-act="discard">Discard</button></div>' +
-        '<p class="small muted mt">Started at ' + L.formatTime(r.start) + '. It keeps running if you close the app.</p></section>';
-    }
+  const timerOf = (pid) => state.timers[pid] || { accMs: 0, startedAt: null, activity: '' };
+  const timerMs = (pid) => L.timerMs(state.timers[pid], Date.now());
+  const runningId = () => Object.keys(state.timers).find((id) => state.timers[id] && state.timers[id].startedAt);
+  const unlodgedMs = () => Object.keys(state.timers).reduce((sum, id) => sum + timerMs(id), 0);
+
+  function timersCard() {
     const projects = liveProjects();
     if (!projects.length) {
-      return '<section class="card timer" aria-label="Timer">' + D.microscope() +
-        '<h2>Start tracking</h2><p class="muted lead">Add the projects you work on, then start a timer or log time you already spent.</p>' +
+      return '<section class="card wide" aria-label="Timers"><h2>Start tracking</h2><p class="muted lead">Add the projects you work on. Each one gets its own timer to start and stop through the day.</p>' +
         '<button class="btn solid" data-act="add-project">Add a project</button></section>';
     }
-    const sel = projects.some((p) => p.id === ui.draft.projectId) ? ui.draft.projectId : projects[0].id;
-    return '<section class="card timer" aria-label="Timer">' + D.microscope() +
-      '<h2>What are you working on?</h2>' +
-      '<div class="row"><label class="field">Project<select id="t-project">' +
-      projects.map((p) => '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') +
-      '</select></label>' +
-      '<label class="field">Activity<input id="t-activity" list="activities" maxlength="120" placeholder="Writing methods, reviewing data" value="' + esc(ui.draft.activity) + '"></label>' +
-      '<button class="btn solid" data-act="start">Start</button></div>' +
+    const tiles = projects.map((p) => {
+      const t = timerOf(p.id);
+      const running = !!t.startedAt;
+      const ms = timerMs(p.id);
+      return '<div class="tile' + (running ? ' running' : '') + '">' +
+        (running ? '<div class="bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>' : '') +
+        '<div class="tile-head">' + D.icon(p.icon, 26) + '<b>' + esc(p.name) + '</b></div>' +
+        '<div class="clock" data-clock="' + p.id + '">' + L.formatClock(ms) + '</div>' +
+        '<input class="inline-input tile-note" data-note="' + p.id + '" list="activities" maxlength="120" placeholder="What for (optional)" aria-label="What for, ' + esc(p.name) + '" value="' + esc(t.activity || '') + '">' +
+        '<div class="actions">' +
+        (running ? '<button class="btn solid" data-act="timer-stop" data-id="' + p.id + '">Stop</button>' : '<button class="btn solid" data-act="timer-start" data-id="' + p.id + '">' + (ms ? 'Resume' : 'Start') + '</button>') +
+        '<button class="btn" data-act="timer-lodge" data-id="' + p.id + '"' + (ms < 1000 ? ' disabled' : '') + '>Lodge time</button>' +
+        (ms ? '<button class="btn quiet small" data-act="timer-reset" data-id="' + p.id + '">Reset</button>' : '') + '</div></div>';
+    }).join('');
+    return '<section class="card wide" aria-label="Timers"><div class="card-head"><h2>Timers</h2><span class="muted small">Stop pauses a timer. Lodge time saves it to your log. One timer runs at a time.</span></div>' +
+      '<div class="tiles">' + tiles + '</div>' +
       '<datalist id="activities">' + recentActivities().map((a) => '<option value="' + esc(a) + '"></option>').join('') + '</datalist></section>';
+  }
+
+  function entryItem(e) {
+    const p = proj(e.projectId);
+    return '<li><button class="entry" data-act="edit-entry" data-id="' + e.id + '">' +
+      '<span class="time">' + (e.lodged ? 'Lodged ' + L.formatTime(e.end) : L.formatTime(e.start) + ' to ' + L.formatTime(e.end)) + '</span>' +
+      '<span class="who">' + D.icon(p.icon, 28) + '<span class="name">' + esc(p.name) + (e.activity ? '<span>' + esc(e.activity) + '</span>' : '') + '</span></span>' +
+      '<span class="dur">' + L.formatDuration(L.duration(e)) + '</span></button></li>';
   }
 
   function viewToday() {
@@ -126,18 +135,13 @@
       '<h1 class="day-title">' + esc(isToday ? 'Today, ' + longDate(key) : longDate(key)) + '</h1>' +
       '<button class="btn icon-btn" data-act="day-next" aria-label="Next day">&rsaquo;</button>' +
       (isToday ? '' : '<button class="btn small" data-act="day-today">Back to today</button>') +
-      '<p class="day-sub"><span>' + (total ? L.formatDuration(total) + ' logged across ' + ids.length + (ids.length === 1 ? ' project' : ' projects') : 'Nothing logged yet') + '</span>' +
+      '<p class="day-sub"><span>' + (total ? L.formatDuration(total) + ' lodged across ' + ids.length + (ids.length === 1 ? ' project' : ' projects') : 'Nothing lodged yet') + '</span>' +
+      (unlodgedMs() >= 30000 ? '<span>' + L.formatDuration(unlodgedMs()) + ' on timers, not lodged yet</span>' : '') +
       (streak ? '<span>' + D.icon('heart', 20) + streak + (streak === 1 ? ' day' : ' days') + ' in a row</span>' : '') + '</p></div>';
 
     const list = entries.length
-      ? '<ul class="entries">' + entries.map((e) => {
-        const p = proj(e.projectId);
-        return '<li><button class="entry" data-act="edit-entry" data-id="' + e.id + '">' +
-          '<span class="time">' + L.formatTime(e.start) + ' to ' + L.formatTime(e.end) + '</span>' +
-          '<span class="who">' + D.icon(p.icon, 28) + '<span class="name">' + esc(p.name) + (e.activity ? '<span>' + esc(e.activity) + '</span>' : '') + '</span></span>' +
-          '<span class="dur">' + L.formatDuration(L.duration(e)) + '</span></button></li>';
-      }).join('') + '</ul>'
-      : '<p class="empty">No time logged for this day. ' + (isToday ? 'Start the timer above, or add time you already spent.' : 'Add time you spent on this day.') + '</p>';
+      ? '<ul class="entries">' + entries.map(entryItem).join('') + '</ul>'
+      : '<p class="empty">Nothing lodged for this day. ' + (isToday ? 'Start a timer above and lodge it, or add time you already spent.' : 'Add time you spent on this day.') + '</p>';
 
     const todoList = todos.length
       ? '<ul class="todos">' + todos.map((t) =>
@@ -145,11 +149,11 @@
         '<span class="txt">' + esc(t.text) + '</span><button class="x" data-act="del-todo" data-id="' + t.id + '" aria-label="Remove ' + esc(t.text) + '">&times;</button></li>').join('') + '</ul>'
       : '';
 
-    return head + '<div class="grid">' + timerCard() +
+    return head + '<div class="grid">' + timersCard() +
+      '<section class="card"><div class="card-head"><h2>Logged time</h2><button class="btn small" data-act="add-entry">Add time</button></div>' + list + '</section>' +
       '<section class="card"><div class="card-head"><h2>Plan for the day</h2>' + (todos.length ? '<span class="muted small">' + open + ' left</span>' : '') + '</div>' +
       '<div class="add-row"><input class="inline-input" id="todo-input" maxlength="140" placeholder="One thing to get done" aria-label="New task" value="' + esc(ui.todoDraft) + '"><button class="btn small" data-act="add-todo">Add</button></div>' + todoList + '</section>' +
-      '<section class="card"><div class="card-head"><h2>Logged time</h2><button class="btn small" data-act="add-entry">Add time</button></div>' + list + '</section>' +
-      '<section class="card"><h2>By project</h2>' + (ids.length ? '<div class="bars">' + ids.map((id) => barRow(proj(id), byProject[id], max)).join('') + '</div>' : '<p class="empty">Time you log shows up here, split by project.</p>') + '</section>' +
+      '<section class="card wide"><h2>By project</h2>' + (ids.length ? '<div class="bars cols">' + ids.map((id) => barRow(proj(id), byProject[id], max)).join('') + '</div>' : '<p class="empty">Time you log shows up here, split by project.</p>') + '</section>' +
       '</div>';
   }
 
@@ -224,13 +228,52 @@
       '<h1 class="day-title">' + esc(isThis ? 'This week' : label) + '</h1>' +
       '<button class="btn icon-btn" data-act="week-next" aria-label="Next week">&rsaquo;</button>' +
       (isThis ? '' : '<button class="btn small" data-act="week-this">Back to this week</button>') +
+      '<button class="btn small" data-act="copy-week">Copy summary</button>' +
       '<p class="day-sub"><span>' + (isThis ? label + ' · ' : '') + (total ? L.formatDuration(total) + ' logged over ' + active + (active === 1 ? ' day' : ' days') : 'Nothing logged this week') + '</span></p></div>' +
       '<div class="grid"><section class="card"><h2>Hours per day</h2>' + weekChart(days, order) +
       (total ? '' : '<p class="empty mt">Time you log on the Today page shows up here.</p>') + '</section>' +
       '<section class="card"><h2>By project</h2>' +
       (legend ? '<ul class="legend">' + legend + '</ul>' : '<p class="empty">No projects with time or a weekly goal yet.</p>') + '</section>' +
       '<section class="card wide"><h2>Most time on</h2>' + (topActs.length ? '<ul class="legend cols">' + topActs.map((a) => '<li><div class="meta"><span>' + esc(a.name) + '</span><b>' + L.formatDuration(a.ms) + '</b></div></li>').join('') + '</ul>' : '<p class="empty">Add an activity name when you log time and the biggest ones show up here.</p>') + '</section>' +
+      '<section class="card wide"><h2>Lodged this week</h2>' + lodgedList(days, weekEntries) + '</section>' +
       '</div>';
+  }
+
+  function lodgedList(days, weekEntries) {
+    if (!weekEntries.length) return '<p class="empty">Time you lodge from the timers shows up here, day by day, so you can check it over before the week ends.</p>';
+    return '<div class="days">' + days.filter((d) => d.total).map((d) =>
+      '<div class="day-block"><div class="card-head"><h3>' + esc(longDate(d.key)) + '</h3><b class="dur">' + L.formatDuration(d.total) + '</b></div>' +
+      '<ul class="entries">' + L.entriesForDay(weekEntries, d.key).map(entryItem).join('') + '</ul></div>').join('') + '</div>';
+  }
+
+  function weekSummaryText() {
+    const start = ui.week;
+    const days = L.weekTotals(state.entries, start);
+    const wk = state.entries.filter((e) => days.some((d) => d.key === L.dateKey(e.start)));
+    const by = L.totalsByProject(wk);
+    const fmt = (k) => L.parseKey(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const lines = ['Week of ' + fmt(start) + ' to ' + fmt(L.addDays(start, 6)), 'Total: ' + L.formatDuration(L.totalMs(wk)), ''];
+    Object.keys(by).sort((a, b) => by[b] - by[a]).forEach((id) => {
+      const p = proj(id);
+      lines.push(p.name + ': ' + L.formatDuration(by[id]) + (p.goalH ? ' (goal ' + p.goalH + 'h)' : ''));
+    });
+    lines.push('');
+    days.filter((d) => d.total).forEach((d) => lines.push(L.parseKey(d.key).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ': ' + L.formatDuration(d.total)));
+    return lines.join('\n');
+  }
+
+  function copyWeek() {
+    const text = weekSummaryText();
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { /* blocked */ }
+      ta.remove();
+      toast(ok ? 'Summary copied' : 'Could not copy. Select the text yourself.');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast('Summary copied'), fallback);
+    else fallback();
   }
 
   function projRow(p) {
@@ -270,7 +313,8 @@
   }
 
   function updateTitle() {
-    document.title = state.running ? L.formatClock(Date.now() - state.running.start) + ' · Tidepool' : 'Tidepool';
+    const id = runningId();
+    document.title = id ? L.formatClock(timerMs(id)) + ' · ' + proj(id).name + ' · Tidepool' : 'Tidepool';
   }
 
   /* ---------- dialogs ---------- */
@@ -315,31 +359,45 @@
   }
 
   /* ---------- actions ---------- */
-  function startTimer() {
-    const projectId = $('#t-project') ? $('#t-project').value : ui.draft.projectId;
-    if (!project(projectId)) return;
-    const activity = ($('#t-activity') ? $('#t-activity').value : '').trim();
-    state.running = { projectId, activity, start: Date.now() };
-    ui.draft = { projectId, activity: '' };
+  function addEntry(projectId, activity, start, end, lodged) {
+    L.splitAtMidnight(start, end).forEach(([s, e]) => state.entries.push({ id: L.uid(), projectId, activity, start: s, end: e, lodged: !!lodged }));
+  }
+
+  function ensureTimer(pid) {
+    if (!state.timers[pid]) state.timers[pid] = { accMs: 0, startedAt: null, activity: '' };
+    return state.timers[pid];
+  }
+
+  function pauseTimer(pid, now) {
+    const t = state.timers[pid];
+    if (t && t.startedAt) { t.accMs += now - t.startedAt; t.startedAt = null; }
+  }
+
+  function timerStart(pid) {
+    if (!project(pid)) return;
+    const now = Date.now();
+    Object.keys(state.timers).forEach((id) => pauseTimer(id, now));
+    ensureTimer(pid).startedAt = now;
     save(); render();
   }
 
-  function addEntry(projectId, activity, start, end) {
-    L.splitAtMidnight(start, end).forEach(([s, e]) => state.entries.push({ id: L.uid(), projectId, activity, start: s, end: e }));
+  function timerStop(pid) { pauseTimer(pid, Date.now()); save(); render(); }
+
+  function timerLodge(pid) {
+    const now = Date.now();
+    pauseTimer(pid, now);
+    const t = ensureTimer(pid);
+    if (t.accMs < 15000) { toast('Under 15 seconds, so there is nothing to lodge'); save(); render(); return; }
+    addEntry(pid, (t.activity || '').trim(), now - t.accMs, now, true);
+    toast('Lodged ' + L.formatDuration(t.accMs) + ' on ' + proj(pid).name);
+    delete state.timers[pid];
+    ui.day = todayKey();
+    save(); render();
   }
 
-  function stopTimer() {
-    const r = state.running;
-    if (!r) return;
-    const end = Date.now();
-    state.running = null;
-    if (end - r.start < 15000) {
-      toast('Under 15 seconds, so it was not saved');
-    } else {
-      addEntry(r.projectId, r.activity, r.start, end);
-      toast('Saved ' + L.formatDuration(end - r.start) + ' on ' + proj(r.projectId).name);
-      ui.day = todayKey();
-    }
+  function timerReset(pid) {
+    if (timerMs(pid) >= 60000 && !window.confirm('Reset this timer to zero without lodging it?')) return;
+    delete state.timers[pid];
     save(); render();
   }
 
@@ -390,7 +448,7 @@
       state = Object.assign(blank(), data);
       state.todos = Array.isArray(state.todos) ? state.todos : [];
       delete state.notes;
-      delete state.theme; save(); render(); toast('Backup restored');
+      delete state.theme; migrate(); save(); render(); toast('Backup restored');
     } catch (e) {
       toast('That file is not a Tidepool backup');
     }
@@ -414,9 +472,11 @@
     'week-prev': () => { ui.week = L.addDays(ui.week, -7); render(); },
     'week-next': () => { ui.week = L.addDays(ui.week, 7); render(); },
     'week-this': () => { ui.week = L.weekStart(todayKey()); render(); },
-    start: startTimer,
-    stop: stopTimer,
-    discard: () => { if (window.confirm('Discard this timer without saving it?')) { state.running = null; save(); render(); } },
+    'timer-start': (t) => timerStart(t.dataset.id),
+    'timer-stop': (t) => timerStop(t.dataset.id),
+    'timer-lodge': (t) => timerLodge(t.dataset.id),
+    'timer-reset': (t) => timerReset(t.dataset.id),
+    'copy-week': copyWeek,
     'add-entry': () => entryDialog(null),
     'edit-entry': (t) => entryDialog(state.entries.find((e) => e.id === t.dataset.id)),
     'delete-entry': (t) => { state.entries = state.entries.filter((e) => e.id !== t.dataset.id); save(); closeDialog(); render(); toast('Deleted'); },
@@ -426,11 +486,11 @@
     'add-project': () => projectDialog(null),
     'edit-project': (t) => projectDialog(project(t.dataset.id)),
     'archive-project': (t) => {
-      if (state.running && state.running.projectId === t.dataset.id) { toast('Stop the timer before archiving this project'); return; }
+      if (timerMs(t.dataset.id) >= 1000) { toast('Lodge or reset this project\'s timer before archiving it'); return; }
       project(t.dataset.id).archived = true; save(); render();
     },
     'restore-project': (t) => { project(t.dataset.id).archived = false; save(); render(); },
-    'delete-project': (t) => { state.projects = state.projects.filter((p) => p.id !== t.dataset.id); save(); render(); },
+    'delete-project': (t) => { delete state.timers[t.dataset.id]; state.projects = state.projects.filter((p) => p.id !== t.dataset.id); save(); render(); },
     export: exportData,
     import: () => $('#import-file').click(),
     close: closeDialog,
@@ -446,30 +506,34 @@
     else if (ev.target.id === 'project-form') submitProject(ev.target);
   });
   document.addEventListener('change', (ev) => {
-    if (ev.target.id === 't-project') ui.draft.projectId = ev.target.value;
     if (ev.target.id === 'import-file' && ev.target.files[0]) { importData(ev.target.files[0]); ev.target.value = ''; }
   });
   document.addEventListener('input', (ev) => {
     const id = ev.target.id;
-    if (id === 't-activity') ui.draft.activity = ev.target.value;
+    if (ev.target.dataset.note) { ensureTimer(ev.target.dataset.note).activity = ev.target.value; save(); }
     else if (id === 'todo-input') ui.todoDraft = ev.target.value;
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter') return;
     if (ev.target.id === 'todo-input') { ev.preventDefault(); addTodo(); }
-    else if (ev.target.id === 't-activity') { ev.preventDefault(); startTimer(); }
   });
 
   setInterval(() => {
-    if (!state.running) return;
-    const c = $('[data-clock]');
-    if (c) c.textContent = L.formatClock(Date.now() - state.running.start);
+    if (!runningId()) return;
+    document.querySelectorAll('[data-clock]').forEach((c) => { c.textContent = L.formatClock(timerMs(c.dataset.clock)); });
     updateTitle();
   }, 1000);
 
   /* ---------- start ---------- */
+  function migrate() {
+    if (!state.timers || typeof state.timers !== 'object') state.timers = {};
+    if (state.running) {
+      state.timers[state.running.projectId] = { accMs: 0, startedAt: state.running.start, activity: state.running.activity || '' };
+      delete state.running;
+    }
+  }
   store.load().then((saved) => {
-    if (saved && Array.isArray(saved.projects) && Array.isArray(saved.entries)) { state = Object.assign(blank(), saved); delete state.notes; delete state.theme; }
+    if (saved && Array.isArray(saved.projects) && Array.isArray(saved.entries)) { state = Object.assign(blank(), saved); delete state.notes; delete state.theme; migrate(); }
     render();
   });
   document.getElementById('patterns-host').innerHTML = D.patternDefs();

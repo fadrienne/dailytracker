@@ -19,7 +19,7 @@
   "build": {
     "appId": "app.tidepool.tracker",
     "productName": "Tidepool",
-    "files": ["index.html", "styles.css", "logic.js", "doodles.js", "app.js", "main.js", "preload.js", "fonts/**"],
+    "files": ["index.html", "styles.css", "logic.js", "doodles.js", "app.js", "main.js", "preload.js", "fonts/**", "icons/**"],
     "mac": { "category": "public.app-category.productivity" },
     "win": { "target": "nsis" },
     "linux": { "target": "AppImage", "category": "Office" }

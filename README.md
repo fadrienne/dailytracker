@@ -27,7 +27,7 @@ macOS `~/Library/Application Support/Tidepool`, Windows `%APPDATA%\Tidepool`, Li
 ```
 npm run dist
 ```
-Output goes to `dist/` (a `.dmg`, `.exe` installer or `.AppImage` for the system you build on). Add `build/icon.png` (512 x 512) first if you want your own app icon.
+Output goes to `dist/` (a `.dmg`, `.exe` installer or `.AppImage` for the system you build on). The app icon is `build/icon.png`.
 
 ## Backups
 Projects tab, Your data: export or import a JSON file.

@@ -31,6 +31,7 @@ function createWindow() {
     minWidth: 400,
     minHeight: 560,
     title: 'Tidepool',
+    icon: path.join(__dirname, 'icons', 'icon-512.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
